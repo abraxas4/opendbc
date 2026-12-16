@@ -46,20 +46,18 @@ static void hyundai_common_cruise_state_check(const bool cruise_engaged) {
   // AOL: allow lateral control without stock cruise engage
   if (hyundai_always_on_lateral()) {
     enter_controls();
-    safety.cruise_engaged_prev = cruise_engaged;
-    return;
-  }
+  } else {
+    // some newer HKG models can re-enable after spamming cancel button,
+    // so keep track of user button presses to deny engagement if no interaction
 
-  // some newer HKG models can re-enable after spamming cancel button,
-  // so keep track of user button presses to deny engagement if no interaction
+    // enter controls on rising edge of ACC and recent user button press, exit controls when ACC off
+    if (cruise_engaged && !safety.cruise_engaged_prev && (safety.hyundai_last_button_interaction < HYUNDAI_PREV_BUTTON_SAMPLES)) {
+      enter_controls();
+    }
 
-  // enter controls on rising edge of ACC and recent user button press, exit controls when ACC off
-  if (cruise_engaged && !safety.cruise_engaged_prev && (safety.hyundai_last_button_interaction < HYUNDAI_PREV_BUTTON_SAMPLES)) {
-    enter_controls();
-  }
-
-  if (!cruise_engaged) {
-    exit_controls();
+    if (!cruise_engaged) {
+      exit_controls();
+    }
   }
   safety.cruise_engaged_prev = cruise_engaged;
 }
@@ -75,10 +73,7 @@ static void hyundai_common_cruise_buttons_check(const uint8_t cruise_button, con
   if (hyundai_always_on_lateral()) {
     enter_controls();
     safety.cruise_button_prev = cruise_button;
-    return;
-  }
-
-  if (safety_setup.hyundai_longitudinal) {
+  } else if (safety_setup.hyundai_longitudinal) {
     // enter controls on falling edge of resume or set
     bool set = (cruise_button != HYUNDAI_BTN_SET) && (safety.cruise_button_prev == HYUNDAI_BTN_SET);
     bool res = (cruise_button != HYUNDAI_BTN_RESUME) && (safety.cruise_button_prev == HYUNDAI_BTN_RESUME);
@@ -92,6 +87,8 @@ static void hyundai_common_cruise_buttons_check(const uint8_t cruise_button, con
     }
 
     safety.cruise_button_prev = cruise_button;
+  } else {
+    // stock non-longitudinal: PCM cruise handles engagement
   }
 }
 
